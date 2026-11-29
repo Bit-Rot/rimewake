@@ -30,6 +30,7 @@ export class Stage {
   private width = 1;
   private height = 1;
   private reduced = false;
+  private dirty = true;
   private lastTime = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -62,6 +63,7 @@ export class Stage {
         document.documentElement.classList.remove('webgl');
       });
       canvas.addEventListener('webglcontextrestored', () => {
+        this.dirty = true;
         document.documentElement.classList.add('webgl');
       });
       window.addEventListener('resize', () => this.resize());
@@ -77,6 +79,7 @@ export class Stage {
 
   setReduced(reduced: boolean): void {
     this.reduced = reduced;
+    this.dirty = true;
   }
 
   setBackdrop(url: string, ground?: string): void {
@@ -94,6 +97,7 @@ export class Stage {
       this.ground.material.needsUpdate = true;
       this.ground.visible = Boolean(near);
       this.canvas.dataset.backdrop = url;
+      this.dirty = true;
       document.documentElement.classList.add('webgl');
     }).catch(() => {
       if (this.current === url) document.documentElement.classList.remove('webgl');
@@ -102,6 +106,8 @@ export class Stage {
 
   sync(root: HTMLElement): void {
     if (!this.renderer) return;
+    this.dirty = true;
+    void document.fonts.ready.then(() => { this.dirty = true; });
     const next = new Set<string>();
     for (const element of root.querySelectorAll<HTMLImageElement>('img[data-actor]')) {
       const id = element.dataset.actor!;
@@ -127,6 +133,7 @@ export class Stage {
   }
 
   pulse(id: string, kind: string): void {
+    if (this.reduced) return;
     const actor = this.actors.get(id);
     if (actor) actor.pulse = { start: performance.now(), kind };
   }
@@ -136,7 +143,10 @@ export class Stage {
     if (cached) return cached;
     let texture!: Texture;
     const ready = new Promise<Texture>((resolve, reject) => {
-      texture = this.loader.load(url, resolve, undefined, reject);
+      texture = this.loader.load(url, (loaded) => {
+        this.dirty = true;
+        resolve(loaded);
+      }, undefined, reject);
     });
     void ready.catch(() => {});
     texture.colorSpace = SRGBColorSpace;
@@ -146,6 +156,7 @@ export class Stage {
   }
 
   private resize(): void {
+    this.dirty = true;
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     Object.assign(this.camera, {
@@ -164,6 +175,8 @@ export class Stage {
   private draw = (time: number): void => {
     const dt = this.lastTime ? Math.min((time - this.lastTime) / 1000, 0.05) : 0;
     this.lastTime = time;
+    if (this.reduced && !this.dirty) return;
+    this.dirty = false;
     if (this.reduced) this.parallax.set(0, 0);
     else this.parallax.lerp(this.aim, 1 - Math.pow(0.04, dt));
     const image = this.background.material.map?.image as HTMLImageElement | undefined;

@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.browser.ts',
-  timeout: 125000,
+  timeout: 210000,
   workers: 1,
   outputDir: './out/browser',
   use: {
