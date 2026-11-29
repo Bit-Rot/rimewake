@@ -42,7 +42,12 @@ async function capture(page: Page, info: TestInfo, name: string): Promise<void> 
 test('completes five fights from the production UI with rewards, charms, and a restarted checkpoint', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('response', (response) => { if (response.status() >= 400) errors.push(response.status() + ' ' + response.url()); });
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (response.status() >= 400) errors.push(response.status() + ' ' + url.href);
+    if (url.pathname.endsWith('.webp') && (!url.pathname.startsWith('/rimewake/art/')
+      || !response.headers()['content-type']?.startsWith('image/'))) errors.push('Invalid image response ' + url.href);
+  });
   const route = winningExpedition(17);
 
   await seed(page, 17);
