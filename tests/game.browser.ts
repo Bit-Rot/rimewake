@@ -46,7 +46,9 @@ test('completes five fights from the production UI with rewards, charms, and a r
     const url = new URL(response.url());
     if (response.status() >= 400) errors.push(response.status() + ' ' + url.href);
     if (url.pathname.endsWith('.webp') && (!url.pathname.startsWith('/rimewake/art/')
-      || !response.headers()['content-type']?.startsWith('image/'))) errors.push('Invalid image response ' + url.href);
+      || (response.status() !== 304 && !response.headers()['content-type']?.startsWith('image/')))) {
+      errors.push('Invalid image response ' + response.status() + ' ' + url.href);
+    }
   });
   const route = winningExpedition(17);
 
